@@ -1,0 +1,548 @@
+-- AbsolutsVisual v23
+-- trail + aura + aura2 + aura3 + aura4 (ромбы)
+print("[AV] start")
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local lp = Players.LocalPlayer
+
+local parent = lp:WaitForChild("PlayerGui")
+if parent:FindFirstChild("AV") then parent.AV:Destroy() end
+
+local S = {
+    trail = false, trail_c = Color3.fromRGB(80, 130, 200),
+    aura = false, aura_c = Color3.fromRGB(80, 130, 200),
+    aura2 = false, aura2_c = Color3.fromRGB(220, 200, 255),
+    aura3 = false, aura3_c = Color3.fromRGB(180, 220, 255),
+    aura4 = false, aura4_c = Color3.fromRGB(180, 240, 255),
+}
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AV"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 9999
+gui.Parent = parent
+
+local btn = Instance.new("TextButton")
+btn.Size = UDim2.new(0, 46, 0, 46)
+btn.Position = UDim2.new(0, 24, 0.4, 0)
+btn.BackgroundColor3 = Color3.fromRGB(22, 22, 24)
+btn.Text = "AV"
+btn.TextColor3 = Color3.fromRGB(210, 210, 220)
+btn.Font = Enum.Font.Gotham
+btn.TextSize = 12
+btn.Draggable = true
+btn.AutoButtonColor = false
+btn.Parent = gui
+local bc1 = Instance.new("UICorner") bc1.CornerRadius = UDim.new(0, 6) bc1.Parent = btn
+local bc2 = Instance.new("UIStroke") bc2.Color = Color3.fromRGB(45, 45, 52) bc2.Thickness = 1 bc2.Parent = btn
+
+local win = Instance.new("Frame")
+win.Size = UDim2.new(0, 400, 0, 440)
+win.Position = UDim2.new(0.5, -200, 0.5, -220)
+win.BackgroundColor3 = Color3.fromRGB(18, 18, 20)
+win.BorderSizePixel = 0
+win.Draggable = true
+win.Visible = false
+win.Parent = gui
+local wc = Instance.new("UICorner") wc.CornerRadius = UDim.new(0, 6) wc.Parent = win
+local ws = Instance.new("UIStroke") ws.Color = Color3.fromRGB(45, 45, 52) ws.Thickness = 1 ws.Parent = win
+
+local head = Instance.new("Frame")
+head.Size = UDim2.new(1, 0, 0, 36)
+head.BackgroundColor3 = Color3.fromRGB(22, 22, 24)
+head.BorderSizePixel = 0
+head.Parent = win
+local hc = Instance.new("UICorner") hc.CornerRadius = UDim.new(0, 6) hc.Parent = head
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -50, 1, 0)
+title.Position = UDim2.new(0, 16, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "AbsolutsVisual"
+title.TextColor3 = Color3.fromRGB(210, 210, 220)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.Gotham
+title.TextSize = 13
+title.Parent = head
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0, 26, 0, 26)
+close.Position = UDim2.new(1, -34, 0, 5)
+close.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
+close.Text = "×"
+close.TextColor3 = Color3.fromRGB(180, 180, 190)
+close.Font = Enum.Font.Gotham
+close.TextSize = 16
+close.AutoButtonColor = false
+close.Parent = head
+local cc = Instance.new("UICorner") cc.CornerRadius = UDim.new(0, 4) cc.Parent = close
+close.MouseButton1Click:Connect(function() win.Visible = false end)
+
+local sep = Instance.new("Frame")
+sep.Size = UDim2.new(1, -32, 0, 1)
+sep.Position = UDim2.new(0, 16, 0, 48)
+sep.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
+sep.BorderSizePixel = 0
+sep.Parent = win
+
+local tabs_frame = Instance.new("Frame")
+tabs_frame.Size = UDim2.new(1, -32, 0, 26)
+tabs_frame.Position = UDim2.new(0, 16, 0, 58)
+tabs_frame.BackgroundTransparency = 1
+tabs_frame.Parent = win
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -32, 1, -150)
+content.Position = UDim2.new(0, 16, 0, 98)
+content.BackgroundTransparency = 1
+content.Parent = win
+
+local tab_names = {"trail", "aura", "aura2", "aura3", "aura4"}
+local tab_buttons = {}
+local pages = {}
+
+for i, name in ipairs(tab_names) do
+    local tb = Instance.new("TextButton")
+    tb.Size = UDim2.new(0.2, -2, 1, 0)
+    tb.Position = UDim2.new((i-1)*0.2, (i-1)*3, 0, 0)
+    tb.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+    tb.Text = name
+    tb.TextColor3 = Color3.fromRGB(130, 130, 145)
+    tb.Font = Enum.Font.Gotham
+    tb.TextSize = 11
+    tb.AutoButtonColor = false
+    tb.Parent = tabs_frame
+    local tc = Instance.new("UICorner") tc.CornerRadius = UDim.new(0, 4) tc.Parent = tb
+    table.insert(tab_buttons, tb)
+
+    local p = Instance.new("Frame")
+    p.Size = UDim2.new(1, 0, 1, 0)
+    p.BackgroundTransparency = 1
+    p.Visible = false
+    p.Parent = content
+    table.insert(pages, p)
+
+    tb.MouseButton1Click:Connect(function()
+        for k, b in ipairs(tab_buttons) do
+            if k == i then
+                b.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
+                b.TextColor3 = Color3.fromRGB(210, 210, 220)
+            else
+                b.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+                b.TextColor3 = Color3.fromRGB(130, 130, 145)
+            end
+        end
+        for k, pg in ipairs(pages) do pg.Visible = (k == i) end
+    end)
+end
+
+tab_buttons[1].BackgroundColor3 = Color3.fromRGB(30, 30, 34)
+tab_buttons[1].TextColor3 = Color3.fromRGB(210, 210, 220)
+pages[1].Visible = true
+
+local function mk_toggle(par, text, y, cb)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 16)
+    lbl.Position = UDim2.new(0, 0, 0, y)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = Color3.fromRGB(140, 140, 155)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 11
+    lbl.Parent = par
+
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, 60, 0, 26)
+    b.Position = UDim2.new(1, -60, 0, y - 4)
+    b.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
+    b.Text = "off"
+    b.TextColor3 = Color3.fromRGB(180, 180, 190)
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 11
+    b.AutoButtonColor = false
+    b.Parent = par
+    local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(0, 4) bc.Parent = b
+    local st = false
+    b.MouseButton1Click:Connect(function()
+        st = not st
+        b.Text = st and "on" or "off"
+        b.TextColor3 = st and Color3.fromRGB(140, 220, 160) or Color3.fromRGB(180, 180, 190)
+        b.BackgroundColor3 = st and Color3.fromRGB(30, 50, 36) or Color3.fromRGB(30, 30, 34)
+        cb(st)
+    end)
+end
+
+local function mk_rgb(par, y, c1, c2, c3, cb)
+    local function f(x, label, def, col)
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.new(0, 16, 0, 16)
+        l.Position = UDim2.new(0, x, 0, y)
+        l.BackgroundTransparency = 1
+        l.Text = label
+        l.TextColor3 = col
+        l.Font = Enum.Font.Gotham
+        l.TextSize = 11
+        l.Parent = par
+        local b = Instance.new("TextBox")
+        b.Size = UDim2.new(0, 60, 0, 26)
+        b.Position = UDim2.new(0, x + 16, 0, y - 4)
+        b.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+        b.BorderSizePixel = 0
+        b.Text = def
+        b.TextColor3 = Color3.fromRGB(210, 210, 220)
+        b.Font = Enum.Font.Gotham
+        b.TextSize = 11
+        b.ClearTextOnFocus = false
+        b.Parent = par
+        local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(0, 4) bc.Parent = b
+        return b
+    end
+    local r = f(0, "r", c1, Color3.fromRGB(200, 110, 110))
+    local g = f(90, "g", c2, Color3.fromRGB(110, 200, 110))
+    local b = f(180, "b", c3, Color3.fromRGB(110, 140, 200))
+    local function upd()
+        local rr = math.clamp(tonumber(r.Text) or 0, 0, 255)
+        local gg = math.clamp(tonumber(g.Text) or 0, 0, 255)
+        local bb = math.clamp(tonumber(b.Text) or 0, 0, 255)
+        cb(Color3.fromRGB(rr, gg, bb))
+    end
+    r.FocusLost:Connect(upd)
+    g.FocusLost:Connect(upd)
+    b.FocusLost:Connect(upd)
+end
+
+mk_toggle(pages[1], "trail enabled", 0, function(v) S.trail = v end)
+mk_rgb(pages[1], 50, "80", "130", "200", function(c) S.trail_c = c end)
+
+mk_toggle(pages[2], "aura enabled", 0, function(v) S.aura = v end)
+mk_rgb(pages[2], 50, "80", "130", "200", function(c) S.aura_c = c end)
+
+mk_toggle(pages[3], "aura2 enabled", 0, function(v) S.aura2 = v end)
+mk_rgb(pages[3], 50, "220", "200", "255", function(c) S.aura2_c = c end)
+
+mk_toggle(pages[4], "aura3 enabled", 0, function(v) S.aura3 = v end)
+mk_rgb(pages[4], 50, "180", "220", "255", function(c) S.aura3_c = c end)
+
+mk_toggle(pages[5], "aura4 enabled", 0, function(v) S.aura4 = v end)
+mk_rgb(pages[5], 50, "180", "240", "255", function(c) S.aura4_c = c end)
+
+btn.MouseButton1Click:Connect(function() win.Visible = not win.Visible end)
+
+print("[AV] ui ready")
+
+-- TRAIL
+local trail_obj = nil
+
+RunService.Heartbeat:Connect(function()
+    if not S.trail then
+        if trail_obj and trail_obj.trail then trail_obj.trail.Enabled = false end
+        return
+    end
+    local char = lp.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    if not trail_obj or not trail_obj.trail or not trail_obj.trail.Parent then
+        local a0 = Instance.new("Attachment") a0.Position = Vector3.new(0, 2, 0) a0.Parent = hrp
+        local a1 = Instance.new("Attachment") a1.Position = Vector3.new(0, -2, 0) a1.Parent = hrp
+        local tr = Instance.new("Trail")
+        tr.Attachment0 = a0
+        tr.Attachment1 = a1
+        tr.Lifetime = 0.6
+        tr.MinLength = 0
+        tr.FaceCamera = true
+        tr.LightEmission = 1
+        tr.LightInfluence = 0
+        tr.Color = ColorSequence.new(S.trail_c, S.trail_c)
+        tr.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.2, 0),
+            NumberSequenceKeypoint.new(1, 1)
+        })
+        tr.Parent = hrp
+        trail_obj = {trail = tr}
+    end
+    trail_obj.trail.Enabled = true
+    trail_obj.trail.Color = ColorSequence.new(S.trail_c, S.trail_c)
+end)
+
+-- AURA RING
+local aura_segments = {}
+local seg_count = 32
+
+RunService.Heartbeat:Connect(function()
+    if not S.aura then
+        for _, s in ipairs(aura_segments) do
+            if s and s.Parent then s.Transparency = 1 end
+        end
+        return
+    end
+    local char = lp.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    if #aura_segments == 0 then
+        for i = 1, seg_count do
+            local seg = Instance.new("Part")
+            seg.Name = "AV_Ring" .. i
+            seg.Size = Vector3.new(0.3, 0.1, 0.3)
+            seg.Anchored = true
+            seg.CanCollide = false
+            seg.CanQuery = false
+            seg.CanTouch = false
+            seg.Material = Enum.Material.Neon
+            seg.Color = S.aura_c
+            seg.Parent = Workspace
+            table.insert(aura_segments, seg)
+        end
+    end
+    local radius = 3
+    local t = tick() * 0.4
+    for i, seg in ipairs(aura_segments) do
+        if not seg or not seg.Parent then continue end
+        local angle = (i / seg_count) * math.pi * 2 + t
+        local x = math.cos(angle) * radius
+        local z = math.sin(angle) * radius
+        seg.Color = S.aura_c
+        seg.Transparency = 0
+        seg.CFrame = CFrame.new(hrp.Position + Vector3.new(x, -3, z))
+            * CFrame.Angles(0, -angle, 0)
+    end
+end)
+
+-- AURA2 — сферы
+local aura2_orbs = {}
+local aura2_hrp = nil
+local aura2_time = 0
+local ORB_SIZE = 0.5
+local ORB_COUNT = 25
+local ORB_RADIUS = 1.5
+
+local function create_orbs()
+    for i = 1, ORB_COUNT do
+        local orb = Instance.new("Part")
+        orb.Name = "AV_Orb" .. i
+        orb.Shape = Enum.PartType.Ball
+        orb.Size = Vector3.new(ORB_SIZE, ORB_SIZE, ORB_SIZE)
+        orb.Anchored = true
+        orb.CanCollide = false
+        orb.CanQuery = false
+        orb.CanTouch = false
+        orb.Material = Enum.Material.Neon
+        orb.Color = S.aura2_c
+        orb.Transparency = 0.3
+        orb.Parent = Workspace
+        table.insert(aura2_orbs, orb)
+    end
+end
+
+RunService.Heartbeat:Connect(function(dt)
+    if not S.aura2 then
+        for _, orb in ipairs(aura2_orbs) do
+            if orb and orb.Parent then orb.Transparency = 1 end
+        end
+        return
+    end
+    local char = lp.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    if aura2_hrp ~= hrp then
+        for _, orb in ipairs(aura2_orbs) do
+            if orb and orb.Parent then orb:Destroy() end
+        end
+        aura2_orbs = {}
+        aura2_hrp = hrp
+        create_orbs()
+    end
+    aura2_time = aura2_time + dt
+    for i, orb in ipairs(aura2_orbs) do
+        if not orb or not orb.Parent then continue end
+        local angle = (i / #aura2_orbs) * math.pi * 2 + aura2_time * 1.5
+        local height = math.sin(aura2_time * 2 + i) * 1.2
+        local radius = ORB_RADIUS + math.sin(aura2_time * 3 + i * 0.5) * 0.2
+        local x = math.cos(angle) * radius
+        local z = math.sin(angle) * radius
+        orb.Color = S.aura2_c
+        orb.Transparency = 0.3
+        orb.CFrame = CFrame.new(hrp.Position + Vector3.new(x, height, z))
+    end
+end)
+
+-- AURA3 — 3 трейла
+local aura3_parts = {}
+local aura3_trails = {}
+local aura3_hrp = nil
+local aura3_time = 0
+local TRAIL_COUNT = 3
+local TRAIL_RADIUS = 2.2
+
+local function create_trails()
+    for i = 1, TRAIL_COUNT do
+        local p = Instance.new("Part")
+        p.Size = Vector3.new(0.1, 0.1, 0.1)
+        p.Transparency = 1
+        p.Anchored = true
+        p.CanCollide = false
+        p.CanQuery = false
+        p.CanTouch = false
+        p.Parent = Workspace
+        local a0 = Instance.new("Attachment") a0.Position = Vector3.new(0, 1, 0) a0.Parent = p
+        local a1 = Instance.new("Attachment") a1.Position = Vector3.new(0, -1, 0) a1.Parent = p
+        local tr = Instance.new("Trail")
+        tr.Attachment0 = a0
+        tr.Attachment1 = a1
+        tr.Lifetime = 0.5
+        tr.MinLength = 0
+        tr.FaceCamera = true
+        tr.LightEmission = 1
+        tr.LightInfluence = 0
+        tr.Color = ColorSequence.new(S.aura3_c, S.aura3_c)
+        tr.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.2, 0),
+            NumberSequenceKeypoint.new(1, 1)
+        })
+        tr.Parent = p
+        table.insert(aura3_parts, p)
+        table.insert(aura3_trails, tr)
+    end
+end
+
+RunService.Heartbeat:Connect(function(dt)
+    if not S.aura3 then
+        for _, tr in ipairs(aura3_trails) do
+            if tr and tr.Parent then tr.Enabled = false end
+        end
+        return
+    end
+    local char = lp.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    if aura3_hrp ~= hrp then
+        for _, p in ipairs(aura3_parts) do
+            if p and p.Parent then p:Destroy() end
+        end
+        aura3_parts = {}
+        aura3_trails = {}
+        aura3_hrp = hrp
+        create_trails()
+    end
+    aura3_time = aura3_time + dt
+    for i, p in ipairs(aura3_parts) do
+        if not p or not p.Parent then continue end
+        local offset = (i - 1) * (math.pi * 2 / TRAIL_COUNT)
+        local angle = aura3_time * 2.5 + offset
+        local height = math.sin(aura3_time * 2 + i) * 0.8
+        local x = math.cos(angle) * TRAIL_RADIUS
+        local z = math.sin(angle) * TRAIL_RADIUS
+        p.CFrame = CFrame.new(hrp.Position + Vector3.new(x, height, z))
+        local tr = aura3_trails[i]
+        if tr and tr.Parent then
+            tr.Enabled = true
+            tr.Color = ColorSequence.new(S.aura3_c, S.aura3_c)
+        end
+    end
+end)
+
+-- AURA4 — ромбы
+local aura4_crystals = {}
+local aura4_hrp = nil
+local aura4_time = 0
+local CRYSTAL_SIZE = 0.5
+local CRYSTAL_COUNT = 20
+local CRYSTAL_RADIUS = 1.6
+
+local function make_crystal()
+    local model = Instance.new("Model")
+    model.Name = "AV_Crystal"
+    model.Parent = Workspace
+
+    local top = Instance.new("WedgePart")
+    top.Size = Vector3.new(CRYSTAL_SIZE, CRYSTAL_SIZE * 1.4, CRYSTAL_SIZE)
+    top.Anchored = true
+    top.CanCollide = false
+    top.CanQuery = false
+    top.CanTouch = false
+    top.Material = Enum.Material.Neon
+    top.Color = S.aura4_c
+    top.Transparency = 0.1
+    top.Parent = model
+
+    local bottom = Instance.new("WedgePart")
+    bottom.Size = Vector3.new(CRYSTAL_SIZE, CRYSTAL_SIZE * 1.4, CRYSTAL_SIZE)
+    bottom.Anchored = true
+    bottom.CanCollide = false
+    bottom.CanQuery = false
+    bottom.CanTouch = false
+    bottom.Material = Enum.Material.Neon
+    bottom.Color = S.aura4_c
+    bottom.Transparency = 0.1
+    bottom.Parent = model
+
+    return model, top, bottom
+end
+
+local function create_crystals()
+    for i = 1, CRYSTAL_COUNT do
+        local m, t, b = make_crystal()
+        table.insert(aura4_crystals, {model = m, top = t, bottom = b})
+    end
+end
+
+RunService.Heartbeat:Connect(function(dt)
+    if not S.aura4 then
+        for _, c in ipairs(aura4_crystals) do
+            if c.top and c.top.Parent then c.top.Transparency = 1 end
+            if c.bottom and c.bottom.Parent then c.bottom.Transparency = 1 end
+        end
+        return
+    end
+
+    local char = lp.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    if aura4_hrp ~= hrp then
+        for _, c in ipairs(aura4_crystals) do
+            if c.model and c.model.Parent then c.model:Destroy() end
+        end
+        aura4_crystals = {}
+        aura4_hrp = hrp
+        create_crystals()
+    end
+
+    aura4_time = aura4_time + dt
+
+    for i, c in ipairs(aura4_crystals) do
+        if not c.top or not c.top.Parent then continue end
+
+        local angle = (i / #aura4_crystals) * math.pi * 2 + aura4_time * 1.5
+        local height = math.sin(aura4_time * 2 + i) * 1.2
+        local radius = CRYSTAL_RADIUS + math.sin(aura4_time * 3 + i * 0.5) * 0.2
+        local x = math.cos(angle) * radius
+        local z = math.sin(angle) * radius
+        local center = hrp.Position + Vector3.new(x, height, z)
+
+        local rot = CFrame.Angles(0, aura4_time * 2 + i, 0)
+
+        c.top.Color = S.aura4_c
+        c.bottom.Color = S.aura4_c
+        c.top.Transparency = 0.1
+        c.bottom.Transparency = 0.1
+
+        c.top.CFrame = CFrame.new(center + Vector3.new(0, CRYSTAL_SIZE * 0.7, 0)) * rot
+        c.bottom.CFrame = CFrame.new(center - Vector3.new(0, CRYSTAL_SIZE * 0.7, 0))
+            * rot
+            * CFrame.Angles(math.rad(180), 0, 0)
+    end
+end)
+
+print("[AV] loaded")
