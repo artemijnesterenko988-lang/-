@@ -110,9 +110,13 @@ Deno.serve(async (req: Request) => {
     let chatId = body.chat_id;
     if (chatId && !isUuid(chatId)) return json({ error: "Invalid chat_id" }, 400);
     if (chatId) {
-      const { data: chat, error } = await supabase.from("chats").select("id").eq("id", chatId).eq("user_id", userId).maybeSingle();
+      const { data: chat, error } = await supabase.from("chats").select("id,title").eq("id", chatId).eq("user_id", userId).maybeSingle();
       if (error) throw error;
       if (!chat) return json({ error: "Chat not found" }, 404);
+      if (chat.title === "Новый чат") {
+        const newTitle = String(body.message || "Новый чат").replace(/\s+/g, " ").slice(0, 64);
+        await supabase.from("chats").update({ title: newTitle }).eq("id", chatId).eq("user_id", userId);
+      }
     } else {
       const title = message.replace(/\s+/g, " ").slice(0, 64) || "Новый чат";
       const { data: chat, error } = await supabase.from("chats").insert({ user_id: userId, title }).select("id").single();
@@ -193,6 +197,17 @@ Deno.serve(async (req: Request) => {
         try {
           const { value, done } = await reader.read();
           if (done) {
+            if (buffer.startsWith("data: ")) {
+              const raw = buffer.slice(6).trim();
+              if (raw && raw !== "[DONE]") {
+                try {
+                  const event = JSON.parse(raw);
+                  const delta = event?.choices?.[0]?.delta?.content;
+                  if (typeof delta === "string") fullAnswer += delta;
+                } catch { /* ignore trailing non-JSON SSE line */ }
+              }
+              buffer = "";
+            }
             if (fullAnswer.trim()) {
               await supabase.from("messages").insert({
                 chat_id: chatId, user_id: userId, role: "assistant", content: fullAnswer,
