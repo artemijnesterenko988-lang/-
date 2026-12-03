@@ -9,9 +9,9 @@
 - [ ] Project save/open in mobile client
 - [ ] Supabase Auth UI and session persistence
 - [ ] Private Storage bucket for APK artifacts
-- [ ] Trusted Edge Function to enqueue builds
-- [ ] GitHub Actions dispatch with strict input validation
-- [ ] Java Android APK worker
-- [ ] .NET Android APK worker
+- [x] Trusted Edge Function to enqueue builds (authenticated, RLS-scoped queue)
+- [x] Manual GitHub Actions APK worker for Java / .NET Android projects with path validation
+- [x] Java Android Gradle APK worker (manual workflow; requires complete Gradle project)
+- [x] .NET Android APK worker (manual workflow; requires complete .NET Android project)
 - [ ] LÖVE Android packaging worker
 - [ ] End-to-end BUILD button -> APK download test
