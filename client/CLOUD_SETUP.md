@@ -11,9 +11,12 @@ Copy `cloud_config.example.lua` to `cloud_config.lua` and set the Supabase proje
 - `Cloud.listProjects()`
 - `Cloud.saveProject({name=...,language="lua"|"java"|"csharp",source_files={...}})`
 - `Cloud.deleteProject(id)`
+- `Cloud.enqueueBuild(projectId, language)`
+- `Cloud.getBuild(buildId)`
+- `Cloud.getBuildDownload(buildId)`
 - `Cloud.signOut()`
 
 Signup may require email confirmation, depending on Supabase Auth settings. Access and refresh tokens are held in memory only in this iteration. They are not written to disk; users must sign in again after restarting the app.
 
 ## Not yet complete
-The adapter is not yet wired to the editor's visible login/sync screen. It also has not been tested on the target Android device. Cloud requests will fail until the HTTPS dependencies and `cloud_config.lua` are available in the LÖVE2Droid runtime.
+The editor now includes an account screen, cloud save, BUILD queue, STATUS check and signed-URL open action. It has not been tested on the target Android device. Cloud requests will fail until the HTTPS dependencies and `cloud_config.lua` are available in the LÖVE2Droid runtime.
