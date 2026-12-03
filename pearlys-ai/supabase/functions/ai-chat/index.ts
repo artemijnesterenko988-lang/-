@@ -128,19 +128,23 @@ Deno.serve(async (req: Request) => {
     const [{ data: profile }, { data: memories }, { data: history }] = await Promise.all([
       supabase.from("profiles").select("system_prompt,preferences").eq("id", userId).maybeSingle(),
       supabase.from("memories").select("content,importance").eq("user_id", userId).order("importance", { ascending: false }).limit(12),
-      supabase.from("messages").select("role,content").eq("chat_id", chatId).order("created_at", { ascending: false }).limit(18),
+      supabase.from("messages").select("role,content").eq("chat_id", chatId).in("role", ["user", "assistant"]).order("created_at", { ascending: false }).limit(18),
     ]);
 
     let documentContext = "";
     try {
-      const vector = await embed(message);
-      const { data: matches, error } = await supabase.rpc("match_documents", {
-        query_embedding: JSON.stringify(vector), match_count: 5,
-      });
-      if (error) throw error;
-      documentContext = (matches || []).filter((item: any) => Number(item.similarity) >= 0.25)
-        .map((item: any, i: number) => "[Документ " + (i + 1) + ": " + item.title + "; similarity=" + Number(item.similarity).toFixed(3) + "]\n" + item.content)
-        .join("\n\n");
+      const { count, error: countError } = await supabase.from("documents").select("id", { count: "exact", head: true });
+      if (countError) throw countError;
+      if ((count || 0) > 0) {
+        const vector = await embed(message);
+        const { data: matches, error } = await supabase.rpc("match_documents", {
+          query_embedding: JSON.stringify(vector), match_count: 5,
+        });
+        if (error) throw error;
+        documentContext = (matches || []).filter((item: any) => Number(item.similarity) >= 0.25)
+          .map((item: any, i: number) => "[Документ " + (i + 1) + ": " + item.title + "; similarity=" + Number(item.similarity).toFixed(3) + "]\n" + item.content)
+          .join("\n\n");
+      }
     } catch (e) {
       console.error("RAG retrieval failed:", e);
     }
