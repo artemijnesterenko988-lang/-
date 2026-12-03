@@ -49,15 +49,15 @@ def prepare_java_project(root):
     if not source.exists():
         raise RuntimeError("Java snippet is missing Main.java.")
     java = source.read_text(encoding="utf-8")
-    package_match = re.search(r"^\\s*package\\s+([A-Za-z_][\\w.]*)\\s*;", java, re.M)
+    package_match = re.search(r"^\s*package\s+([A-Za-z_][\w.]*)\s*;", java, re.M)
     package = package_match.group(1) if package_match else "com.multicompiler.user"
-    class_match = re.search(r"public\\s+class\\s+([A-Za-z_]\\w*)", java)
+    class_match = re.search(r"public\s+class\s+([A-Za-z_]\w*)", java)
     if not class_match:
-        class_match = re.search(r"class\\s+([A-Za-z_]\\w*)", java)
+        class_match = re.search(r"class\s+([A-Za-z_]\w*)", java)
     if not class_match:
         raise RuntimeError("Java source must declare a class (normally public class Main).")
     class_name = class_match.group(1)
-    if not re.search(r"static\\s+void\\s+main\\s*\\(", java):
+    if not re.search(r"static\s+void\s+main\s*\(", java):
         raise RuntimeError("Java snippet must contain static void main(String[] args).")
     if not package_match:
         java = f"package {package};\\n" + java
@@ -138,7 +138,7 @@ def prepare_csharp_project(root):
     if not source.exists():
         raise RuntimeError("C# snippet is missing Program.cs.")
     user_code = source.read_text(encoding="utf-8")
-    if not re.search(r"static\\s+(async\\s+)?(void|Task)\\s+Main\\s*\\(", user_code):
+    if not re.search(r"static\s+(async\s+)?(void|Task)\s+Main\s*\(", user_code):
         raise RuntimeError("C# snippet must contain static void Main() or static Task Main().")
     write_file(root / "MultiCompiler.Generated.csproj", """<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
