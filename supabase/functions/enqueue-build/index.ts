@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (insertError) throw insertError;
-    return new Response(JSON.stringify({ build: job, message: "Build request queued. Worker dispatch is not connected yet." }), {
+    return new Response(JSON.stringify({ build: job, message: "Build request queued. The GitHub Actions worker checks the queue on its schedule." }), {
       status: 202,
       headers: corsHeaders,
     });
