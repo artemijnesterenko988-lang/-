@@ -3,10 +3,10 @@
 Мобильная среда разработки на Lua / LÖVE2Droid с гибридной архитектурой.
 
 ## Сейчас в репозитории
-- `client/` — приложение LÖVE2Droid (Lua) с локальным SAVE / OPEN / NEW.
-- `templates/` — стартовые шаблоны проектов Java и C#.
-- `server/` — описание облачного API сборки.
-- `supabase/` — SQL-схема и Edge Functions `enqueue-build`, `get-build-download`.
+- `client/` — приложение LÖVE2Droid с локальным SAVE / OPEN / NEW и модулем Supabase Auth / cloud API.
+- `templates/` — стартовые шаблоны Java и C#.
+- `scripts/` — облачный worker сборки APK.
+- `supabase/` — SQL-схема и Edge Functions `enqueue-build`, `get-build-download`, `project-sync`.
 - `.github/workflows/` — проверки и основа CI.
 
 ## Запуск клиента
@@ -14,18 +14,10 @@
 2. Откройте проект в LÖVE2Droid.
 3. Нажмите Run.
 
-## Текущий статус
-- Supabase: таблицы проектов, заданий и артефактов созданы с RLS; развёрнута JWT-защищённая функция `project-sync`.
-- Edge Function `enqueue-build` развёрнута; принимает авторизованные запросы и ставит задания в очередь.
-- GitHub Actions: Lua syntax validation и ручной APK workflow для готовых Java / .NET Android проектов.
-- Figma: экран мобильной IDE создан как редактируемые слои.
+## Состояние этапа 6
+Добавлен `client/cloud.lua`: email/password signup, sign-in, refresh token, sign-out и API списка/сохранения/удаления проектов. Добавлен пример конфигурации и инструкция по зависимостям.
 
-## Этап 4: локальные проекты\n- SAVE / OPEN / NEW работают через `love.filesystem` в папке приложения.\n- API облачной синхронизации развёрнут; мобильный HTTPS-транспорт и экран входа ещё не подключены.\n\n## Состояние сборки APK
-Кнопка BUILD в мобильном клиенте пока не связана с Edge Function и GitHub Actions. Автоматический dispatch, Lua-to-APK упаковка и сквозной тест ещё не готовы.
-Java требует Android SDK + Gradle, C# — .NET Android workload, Lua — Android runtime LÖVE и отдельную упаковку проекта. Не вставляйте секретные ключи Supabase в клиент.
+Важно: модуль пока не подключён к экрану редактора. Для HTTPS в Android LÖVE runtime должны присутствовать LuaSocket, LuaSec и dkjson; наличие этих модулей в вашей сборке LÖVE2Droid ещё не проверено. Токены пока хранятся только в памяти, поэтому после перезапуска потребуется войти снова. Не используйте секретный/service_role ключ в приложении.
 
-## План
-1. Редактор и сохранение проектов.
-2. Авторизация и безопасное API заданий сборки.
-3. GitHub Actions workers для Java / C# / Lua.
-4. Возврат APK как артефакта сборки.
+## Сборка APK
+Кнопка BUILD пока не связана с Edge Function и GitHub Actions. Автоматический dispatch, Lua-to-APK упаковка и сквозной тест ещё не готовы. Java требует Android SDK + Gradle, C# — .NET Android workload, Lua — Android runtime LÖVE и отдельную упаковку проекта.
