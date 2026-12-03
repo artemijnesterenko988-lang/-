@@ -8,10 +8,10 @@
 - [x] Lua syntax validation workflow
 - [ ] Project save/open in mobile client
 - [ ] Supabase Auth UI and session persistence
-- [ ] Private Storage bucket for APK artifacts
+- [x] Private Storage bucket for APK artifacts
 - [x] Trusted Edge Function to enqueue builds (authenticated, RLS-scoped queue)
 - [x] Manual GitHub Actions APK worker for Java / .NET Android projects with path validation
 - [x] Java Android Gradle APK worker (manual workflow; requires complete Gradle project)
 - [x] .NET Android APK worker (manual workflow; requires complete .NET Android project)
 - [ ] LÖVE Android packaging worker
-- [ ] End-to-end BUILD button -> APK download test
+- [ ] Connect mobile BUILD button and test end-to-end APK download
