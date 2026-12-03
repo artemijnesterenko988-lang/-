@@ -16,7 +16,7 @@ local email,password="", ""
 local focus="code"
 local Cloud,cloudError
 local cloudReady=false
-local cloudUser=""
+local cloudUser=""\nlocal cloudProjectId=nil
 local function log(s) table.insert(output,tostring(s)); if #output>50 then table.remove(output,1) end end
 local function resetCode() code={[1]=defaults[1],[2]=defaults[2],[3]=defaults[3]} end
 local function path(i) return "projects/"..projectName.."/"..({"main.lua","Main.java","Program.cs"})[i] end
@@ -40,9 +40,9 @@ local function cloudSave()
  saveLocal()
  local lang=({"lua","java","csharp"})[activeTab]
  local file=({ "main.lua","Main.java","Program.cs" })[activeTab]
- local result,err=Cloud.saveProject({name=projectName,language=lang,source_files={[file]=code[activeTab]}})
+ local payload={name=projectName,language=lang,source_files={["main.lua"]=code[1],["Main.java"]=code[2],["Program.cs"]=code[3]}}\n if cloudProjectId then payload.id=cloudProjectId end\n local result,err=Cloud.saveProject(payload)
  if not result then status="Ошибка облака";log(err);return end
- status="Проект отправлен в облако";log("Cloud save OK")
+ cloudProjectId=result.project and result.project.id or cloudProjectId\n status="Проект отправлен в облако";log("Cloud save OK • "..tostring(cloudProjectId))
 end
 local function cloudList()
  if not cloudReady then status="HTTPS-модули не установлены";return end
