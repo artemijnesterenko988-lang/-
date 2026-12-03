@@ -14,7 +14,7 @@ local S={
  screen="login",status="",email="",password="",focus="email",
  chats={},messages={},memories={},documents={},composer="",memoryDraft="",
  documentTitle="",documentContent="",model="gpt-4o-mini",temperature=0.7,
- systemPrompt="",codeMode=false,chatId=nil,chatTitle="Новый чат",
+ systemPrompt="",codeMode=false,autoMemory=false,chatId=nil,chatTitle="Новый чат",
  chatScroll=0,busy=false
 }
 local function setStatus(v) S.status=tostring(v or "") end
@@ -23,6 +23,7 @@ local function loadProfile()
  S.model=p.preferences and p.preferences.model or "gpt-4o-mini"
  S.temperature=tonumber(p.preferences and p.preferences.temperature) or 0.7
  S.codeMode=not not (p.preferences and p.preferences.code_mode)
+ S.autoMemory=not not (p.preferences and p.preferences.auto_memory)
  S.systemPrompt=p.system_prompt or ""
 end
 local function loadChats()
@@ -90,7 +91,7 @@ local function newChat()
  loadChats();openChat(rows[1].id)
 end
 local function saveSettings()
- local p={id=Auth.userId(),system_prompt=S.systemPrompt,preferences={model=S.model,temperature=S.temperature,code_mode=S.codeMode}}
+ local p={id=Auth.userId(),system_prompt=S.systemPrompt,preferences={model=S.model,temperature=S.temperature,code_mode=S.codeMode,auto_memory=S.autoMemory}}
  local result,e=Api.saveProfile(p);if not result then setStatus(e) else setStatus("Настройки сохранены.") end
 end
 local function addMemory()
@@ -118,6 +119,7 @@ local function click(action)
  elseif action=="settings" then S.screen="settings";S.focus="none";loadProfile()
  elseif action=="send" then sendMessage()
  elseif action=="toggle_code" then S.codeMode=not S.codeMode;setStatus("Режим кода "..(S.codeMode and "включён" or "выключен"))
+ elseif action=="toggle_auto_memory" then S.autoMemory=not S.autoMemory;saveSettings()
  elseif action=="add_memory" then addMemory()
  elseif action=="add_document" then addDocument()
  elseif action=="temp_up" then S.temperature=math.min(2,S.temperature+0.1)
