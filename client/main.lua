@@ -16,7 +16,8 @@ local email,password="", ""
 local focus="code"
 local Cloud,cloudError
 local cloudReady=false
-local cloudUser=""\nlocal cloudProjectId=nil
+local cloudProjectId=nil
+local currentBuildId=nil
 local function log(s) table.insert(output,tostring(s)); if #output>50 then table.remove(output,1) end end
 local function resetCode() code={[1]=defaults[1],[2]=defaults[2],[3]=defaults[3]} end
 local function path(i) return "projects/"..projectName.."/"..({"main.lua","Main.java","Program.cs"})[i] end
@@ -40,9 +41,11 @@ local function cloudSave()
  saveLocal()
  local lang=({"lua","java","csharp"})[activeTab]
  local file=({ "main.lua","Main.java","Program.cs" })[activeTab]
- local payload={name=projectName,language=lang,source_files={["main.lua"]=code[1],["Main.java"]=code[2],["Program.cs"]=code[3]}}\n if cloudProjectId then payload.id=cloudProjectId end\n local result,err=Cloud.saveProject(payload)
+ local payload={name=projectName,language=lang,source_files={["main.lua"]=code[1],["Main.java"]=code[2],["Program.cs"]=code[3]}}
+ if cloudProjectId then payload.id=cloudProjectId end
+ local result,err=Cloud.saveProject(payload)
  if not result then status="Ошибка облака";log(err);return end
- cloudProjectId=result.project and result.project.id or cloudProjectId\n status="Проект отправлен в облако";log("Cloud save OK • "..tostring(cloudProjectId))
+ cloudProjectId=result.project and result.project.id or cloudProjectId\n status="Проект отправлен в облако";log("Cloud save OK • "..tostring(cloudProjectId));return true
 end
 local function cloudList()
  if not cloudReady then status="HTTPS-модули не установлены";return end
@@ -87,11 +90,12 @@ function love.draw()
   local tabW=math.min(70,(w-148)/3)
   for i,n in ipairs(tabs) do btn(14+(i-1)*(tabW+5),64,tabW,34,n,"tab"..i,activeTab==i) end
   btn(w-106,64,92,34,"BUILD","build")
-  local gap=6;local aw=(w-28-gap*3)/4
+  local gap=5;local aw=(w-28-gap*4)/5
   btn(14,106,aw,32,"SAVE","save")
-  btn(20+aw,106,aw,32,"OPEN","open")
-  btn(26+aw*2,106,aw,32,"NEW","new")
-  btn(32+aw*3,106,aw,32,"CLOUD","cloud")
+  btn(19+aw,106,aw,32,"OPEN","open")
+  btn(24+aw*2,106,aw,32,"NEW","new")
+  btn(29+aw*3,106,aw,32,"CLOUD","cloud")
+  btn(34+aw*4,106,aw,32,"STATUS","status")
   local ey=148;local eh=math.max(100,h-278)
   love.graphics.setColor(.075,.085,.11,1);love.graphics.rectangle("fill",14,ey,w-28,eh,7,7)
   love.graphics.setFont(smallFont);love.graphics.setColor(.55,.75,1,1)
@@ -106,6 +110,36 @@ function love.draw()
   love.graphics.setFont(smallFont);love.graphics.setColor(.55,.6,.68,1)
   love.graphics.printf("Tap code to type • Account menu for cloud sign-in",14,h-14,w-28,"left")
   btn(w-106,14,92,30,"ACCOUNT","account")
+ end
+end
+local function doBuild()
+ saveLocal()
+ if activeTab==1 then
+  local fn=loadstring or load;local chunk,err=fn(code[1])
+  if chunk then status="Lua syntax OK; Android packaging not configured" else status="Lua syntax error";log(err) end
+  return
+ end
+ if not cloudReady or not Cloud.isSignedIn() then
+  status="Войди в аккаунт для облачной сборки";screen="login";focus="email";love.keyboard.setTextInput(true);return
+ end
+ if not cloudSave() then return end
+ local lang=({"lua","java","csharp"})[activeTab]
+ local result,err=Cloud.enqueueBuild(cloudProjectId,lang)
+ if not result then status="Не удалось поставить сборку";log(err);return end
+ currentBuildId=result.build and result.build.id or nil
+ status="Сборка в очереди";log("Build queued: "..tostring(currentBuildId))
+end
+local function checkBuild()
+ if not currentBuildId then status="Нет активной сборки";return end
+ local rows,err=Cloud.getBuild(currentBuildId)
+ if not rows then status="Ошибка проверки сборки";log(err);return end
+ local b=rows[1]
+ if not b then status="Сборка не найдена";return end
+ status="Build: "..tostring(b.status)
+ if b.error_message then log(b.error_message) end
+ if b.status=="succeeded" then
+  local file,e=Cloud.getBuildDownload(currentBuildId)
+  if file and file.download_url then love.system.openURL(file.download_url);status="Ссылка на APK открыта в браузере" else log(e or "APK download link unavailable") end
  end
 end
 local function doAuth(kind)
@@ -140,13 +174,11 @@ local function press(x,y)
   elseif a=="open" then openLocal()
   elseif a=="new" then resetCode();projectName="MyProject";status="Новый проект"
   elseif a=="cloud" then cloudSave()
+  elseif a=="status" then if cloudReady and Cloud.isSignedIn() then checkBuild() else status="Сначала войди в аккаунт" end
   elseif a=="account" then screen="login";focus="email";love.keyboard.setTextInput(true)
   elseif a=="signin" or a=="signup" then doAuth(a)
   elseif a=="back" then screen="editor";focus="none";love.keyboard.setTextInput(false)
-  elseif a=="build" then
-   saveLocal()
-   if activeTab==1 then local fn=loadstring or load;local chunk,err=fn(code[1]);if chunk then status="Lua syntax OK (APK ещё не собирается)" else status="Lua syntax error";log(err) end
-   else status="Cloud APK build not connected";log("Java/C# APK build is not yet available from mobile UI") end
+  elseif a=="build" then doBuild()
   end
   return
  end end
