@@ -27,6 +27,6 @@
 - C# snippets with `Program.cs` and a static `Main` method are wrapped in a generated .NET Android app.
 - APKs are uploaded to the private `mc-builds` bucket and exposed through short-lived signed URLs.
 - Lua syntax validation is available in the client. Lua-to-APK packaging is still not implemented; it needs a compatible LÖVE Android runtime template and signing configuration.
-- The worker requires GitHub Actions secret `SUPABASE_SERVICE_ROLE_KEY` (the public project URL is configured in the workflow). Never put the service-role key in the mobile client.
+- The worker requires GitHub Actions secret `SUPABASE_SERVICE_ROLE_KEY` (the public project URL is configured in the workflow). Add it in GitHub → repository Settings → Secrets and variables → Actions → New repository secret. Copy the service-role/secret key from Supabase Project Settings → API Keys. Never put this key in the mobile client or send it in chat.
 - Android runtime registration still depends on LuaSec/LuaSocket/dkjson being available in the installed LÖVE2Droid runtime; desktop CI cannot verify those Android native modules.
 
