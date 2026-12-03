@@ -1,0 +1,68 @@
+name: Pearlys AI — LÖVE2D package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "pearlys-ai/**"
+      - ".github/workflows/build-pearlys-ai.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Lua syntax checker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 zip
+
+      - name: Validate Lua syntax
+        shell: bash
+        run: |
+          find pearlys-ai -type f -name '*.lua' -print0 | while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            luac5.1 -p "$file"
+          done
+
+      - name: Build .love package
+        shell: bash
+        run: |
+          mkdir -p dist
+          cd pearlys-ai
+          zip -r ../dist/pearlys-ai.love main.lua conf.lua json.lua net ui
+
+      - name: Build Android APK
+        id: android
+        uses: love-actions/love-actions-android@v1
+        with:
+          app-name: "Pearlys AI"
+          bundle-id: "app.pearlys.ai"
+          resource-path: "./pearlys-ai/android-res"
+          love-ref: "11.4"
+          love-package: "./dist/pearlys-ai.love"
+          product-name: "pearlys-ai"
+          version-string: "0.1.0"
+          version-code: "1"
+          output-folder: "./dist"
+          keystore-alias: \${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          keystore-base64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-key-password: \${{ secrets.ANDROID_KEYSTORE_KEYPASSWORD }}
+          keystore-store-password: \${{ secrets.ANDROID_KEYSTORE_STOREPASSWORD }}
+
+      - name: Upload .love and APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pearlys-ai-android
+          path: |
+            dist/pearlys-ai.love
+            dist/pearlys-ai-debug.apk
+            dist/pearlys-ai-release.apk
+          if-no-files-found: warn
+          retention-days: 14
