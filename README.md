@@ -6,6 +6,7 @@
 - `client/` — приложение LÖVE2Droid (Lua).
 - `templates/` — стартовые шаблоны проектов Java и C#.
 - `server/` — описание облачного API сборки.
+- `supabase/` — SQL-схема и Edge Function `enqueue-build`.
 - `.github/workflows/` — проверки и основа CI.
 
 ## Запуск клиента
@@ -13,8 +14,14 @@
 2. Откройте проект в LÖVE2Droid.
 3. Нажмите Run.
 
+## Текущий статус
+- Supabase: таблицы проектов, заданий и артефактов созданы с RLS.
+- Edge Function `enqueue-build` развёрнута; принимает авторизованные запросы и ставит задания в очередь.
+- GitHub Actions: Lua syntax validation и ручной APK workflow для готовых Java / .NET Android проектов.
+- Figma: экран мобильной IDE создан как редактируемые слои.
+
 ## Состояние сборки APK
-Интерфейс и структура проекта — начальный этап. Реальная сборка APK ещё не подключена.
+Кнопка BUILD в мобильном клиенте пока не связана с Edge Function и GitHub Actions. Автоматический dispatch, Lua-to-APK упаковка и сквозной тест ещё не готовы.
 Java требует Android SDK + Gradle, C# — .NET Android workload, Lua — Android runtime LÖVE и отдельную упаковку проекта. Не вставляйте секретные ключи Supabase в клиент.
 
 ## План
