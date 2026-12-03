@@ -31,6 +31,9 @@ def safe_write(root, files):
         else:
             raise ValueError(f"Unsupported source file format: {name}")
 
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
 def main():
     jobs = request("GET", "/rest/v1/mc_build_jobs?status=eq.queued&select=id,user_id,project_id,language,source_snapshot&order=created_at.asc&limit=1")
     if not jobs:
@@ -82,7 +85,7 @@ def main():
         print("Build succeeded:", job["id"])
     except Exception as exc:
         msg = str(exc)[:1800]
-        patch_job(job["id"], {"status":"failed","error_message":msg,"finished_at":"now()"})
+        patch_job(job["id"], {"status":"failed","error_message":msg,"finished_at":now_iso()})
         print("Build failed:", msg, file=sys.stderr)
         return 1
     return 0
