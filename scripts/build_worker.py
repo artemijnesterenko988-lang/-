@@ -60,7 +60,7 @@ def prepare_java_project(root):
     if not re.search(r"static\s+void\s+main\s*\(", java):
         raise RuntimeError("Java snippet must contain static void main(String[] args).")
     if not package_match:
-        java = f"package {package};\\n" + java
+        java = f"package {package};\n" + java
 
     java_dir = root / "app/src/main/java" / pathlib.Path(*package.split("."))
     write_file(java_dir / f"{class_name}.java", java)
@@ -108,7 +108,7 @@ include ':app'
     id 'com.android.application' version '8.6.1' apply false
 }
 """)
-    write_file(root / "gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8\\nandroid.useAndroidX=true\\n")
+    write_file(root / "gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n")
     write_file(root / "app/build.gradle", """plugins { id 'com.android.application' }
 android {
     namespace 'com.multicompiler.app'
