@@ -23,6 +23,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Supabase worker secret
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing repository secret SUPABASE_SERVICE_ROLE_KEY. Add it in Settings > Secrets and variables > Actions."; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,19 +42,12 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Install Android workload
         run: dotnet workload install android
-      - name: Install Gradle 8.11 (Android Gradle Plugin 8.6.1)
+      - name: Install Gradle 8.11
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11"
-      - name: Verify Supabase worker secrets
-        env:
-          SUPABASE_URL: https://dbnjzsojaykewhrcfatv.supabase.co
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Missing repository secret SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
       - name: Poll queue and build one APK
         env:
           SUPABASE_URL: https://dbnjzsojaykewhrcfatv.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          python3 scripts/build_worker.py
+        run: python3 scripts/build_worker.py
