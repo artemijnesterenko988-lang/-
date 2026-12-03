@@ -1,6 +1,11 @@
 name: MultiCompiler queued APK worker
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_worker.py"
+      - ".github/workflows/queue-worker.yml"
   workflow_dispatch:
   schedule:
     - cron: "*/5 * * * *"
