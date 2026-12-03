@@ -1,20 +1,28 @@
 -- MultiCompiler Supabase client.
--- Runtime requirements on Android: LuaSec (ssl.https), LuaSocket (ltn12), dkjson.
+-- Prefer LÖVE 12's native HTTPS module; retain LuaSec fallback for older runtimes.
 local Cloud = {}
 
-local okHttps, https = pcall(require, "ssl.https")
-if not okHttps then
-  error("Missing LuaSec module ssl.https: " .. tostring(https))
+local okNative, nativeHttps = pcall(require, "https")
+local legacyHttps, ltn12
+if not okNative then
+  local okLegacy, legacy = pcall(require, "ssl.https")
+  if okLegacy then
+    legacyHttps = legacy
+    local okLtn12, module = pcall(require, "ltn12")
+    if okLtn12 then ltn12 = module end
+  end
 end
 
-local okLtn12, ltn12 = pcall(require, "ltn12")
-if not okLtn12 then
-  error("Missing LuaSocket module ltn12: " .. tostring(ltn12))
+if not okNative and (not legacyHttps or not ltn12) then
+  error("HTTPS unavailable: this app needs LÖVE 12 (require 'https') or LuaSec + LuaSocket.")
 end
 
-local okJson, json = pcall(require, "dkjson")
+local okJson, json = pcall(require, "json")
 if not okJson then
-  error("Missing dkjson module: " .. tostring(json))
+  okJson, json = pcall(require, "dkjson")
+end
+if not okJson then
+  error("JSON module unavailable. Keep client/json.lua beside main.lua.")
 end
 
 local config = require("cloud_config")
@@ -22,35 +30,49 @@ local session
 
 local function decode(raw)
   if not raw or raw == "" then return {} end
-  local value, _, err = json.decode(raw, 1, nil)
-  if err then return nil, "Invalid JSON response: " .. tostring(err) end
+  local ok, value = pcall(json.decode, raw)
+  if not ok then return nil, "Invalid JSON response: " .. tostring(value) end
+  if value == nil then return nil, "Server returned an empty JSON value." end
   return value
 end
 
 local function request(method, url, headers, body)
-  local response = {}
   local reqHeaders = {}
   for k, v in pairs(headers or {}) do reqHeaders[k] = v end
   reqHeaders["Content-Type"] = "application/json"
   reqHeaders["Accept"] = "application/json"
   reqHeaders["apikey"] = config.anon_key
 
-  local req = {
-    url = url,
-    method = method,
-    headers = reqHeaders,
-    sink = ltn12.sink.table(response),
-  }
-
-  if body ~= nil then
-    req.source = ltn12.source.string(body)
-    req.headers["Content-Length"] = tostring(#body)
-  end
-
-  local ok, code, responseHeaders, status = https.request(req)
-  if not ok then
-    local networkError = code or responseHeaders or status or "HTTPS request failed"
-    return nil, "Network/TLS error: " .. tostring(networkError)
+  local raw, code, responseHeaders
+  if okNative then
+    -- LÖVE lua-https returns status, body, headers.
+    code, raw, responseHeaders = nativeHttps.request(url, {
+      method = method,
+      headers = reqHeaders,
+      data = body,
+    })
+    if not code or tonumber(code) == 0 then
+      return nil, "Network/TLS error: " .. tostring(raw or "HTTPS request failed")
+    end
+  else
+    local response = {}
+    local req = {
+      url = url,
+      method = method,
+      headers = reqHeaders,
+      sink = ltn12.sink.table(response),
+    }
+    if body ~= nil then
+      req.source = ltn12.source.string(body)
+      req.headers["Content-Length"] = tostring(#body)
+    end
+    local ok, statusCode, responseHeaderValues, statusText = legacyHttps.request(req)
+    if not ok then
+      return nil, "Network/TLS error: " .. tostring(statusCode or responseHeaderValues or statusText or "HTTPS request failed")
+    end
+    code = tonumber(statusCode)
+    raw = table.concat(response)
+    responseHeaders = responseHeaderValues
   end
 
   local httpCode = tonumber(code)
@@ -58,7 +80,6 @@ local function request(method, url, headers, body)
     return nil, "HTTPS returned an invalid HTTP status: " .. tostring(code)
   end
 
-  local raw = table.concat(response)
   local parsed, parseError = decode(raw)
   if httpCode < 200 or httpCode >= 300 then
     local message
@@ -107,10 +128,7 @@ local function ensure()
     session = nil
     return nil, "Session expired. Sign in again."
   end
-
-  local data, err = auth("token?grant_type=refresh_token", {
-    refresh_token = session.refresh_token,
-  })
+  local data, err = auth("token?grant_type=refresh_token", { refresh_token = session.refresh_token })
   if not data then
     session = nil
     return nil, err
