@@ -47,23 +47,29 @@ local function request(method, url, headers, body)
     req.headers["Content-Length"] = tostring(#body)
   end
 
-  local _, code, responseHeaders, status = https.request(req)
-  if not code then
-    return nil, tostring(responseHeaders or status or "HTTPS request failed")
+  local ok, code, responseHeaders, status = https.request(req)
+  if not ok then
+    local networkError = code or responseHeaders or status or "HTTPS request failed"
+    return nil, "Network/TLS error: " .. tostring(networkError)
+  end
+
+  local httpCode = tonumber(code)
+  if not httpCode then
+    return nil, "HTTPS returned an invalid HTTP status: " .. tostring(code)
   end
 
   local raw = table.concat(response)
   local parsed, parseError = decode(raw)
-  if tonumber(code) < 200 or tonumber(code) >= 300 then
+  if httpCode < 200 or httpCode >= 300 then
     local message
     if type(parsed) == "table" then
       message = parsed.msg or parsed.message or parsed.error_description or parsed.error
     end
-    return nil, tostring(message or parseError or raw or ("HTTP " .. tostring(code))), tonumber(code)
+    return nil, tostring(message or parseError or raw or ("HTTP " .. tostring(httpCode))), httpCode
   end
 
-  if not parsed then return nil, parseError, tonumber(code) end
-  return parsed, nil, tonumber(code), responseHeaders
+  if not parsed then return nil, parseError, httpCode end
+  return parsed, nil, httpCode, responseHeaders
 end
 
 local function auth(path, body)
