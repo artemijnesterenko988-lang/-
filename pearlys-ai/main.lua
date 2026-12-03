@@ -13,14 +13,14 @@ local Settings=require("ui.settings")
 local S={
  screen="login",status="",email="",password="",focus="email",
  chats={},messages={},memories={},documents={},composer="",memoryDraft="",
- documentTitle="",documentContent="",model="gpt-4o-mini",temperature=0.7,
+ documentTitle="",documentContent="",model="claude-opus-5-5",temperature=0.7,
  systemPrompt="",codeMode=false,autoMemory=false,chatId=nil,chatTitle="Новый чат",
  chatScroll=0,busy=false
 }
 local function setStatus(v) S.status=tostring(v or "") end
 local function loadProfile()
  local p,e=Api.getProfile();if not p then setStatus(e);return end
- S.model=p.preferences and p.preferences.model or "gpt-4o-mini"
+ S.model=p.preferences and p.preferences.model or "claude-opus-5-5"
  S.temperature=tonumber(p.preferences and p.preferences.temperature) or 0.7
  S.codeMode=not not (p.preferences and p.preferences.code_mode)
  S.autoMemory=not not (p.preferences and p.preferences.auto_memory)
