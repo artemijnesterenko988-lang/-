@@ -54,3 +54,12 @@ create policy "mc_artifacts_delete_own" on public.mc_artifacts for delete to aut
 grant select, insert, update, delete on public.mc_projects to authenticated;
 grant select, insert, delete on public.mc_build_jobs to authenticated;
 grant select, delete on public.mc_artifacts to authenticated;
+
+
+-- Stage 3 private APK artifact storage
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('mc-builds','mc-builds',false,104857600,array['application/vnd.android.package-archive','application/zip','application/octet-stream'])
+on conflict (id) do update set public=false, file_size_limit=104857600;
+create policy "mc_artifacts_read_own_storage" on storage.objects
+for select to authenticated
+using (bucket_id='mc-builds' and (storage.foldername(name))[1]=(select auth.uid())::text);
