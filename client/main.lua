@@ -173,7 +173,7 @@ local function press(x,y)
   if a:match("^tab") then activeTab=tonumber(a:sub(4));focus="none"
   elseif a=="save" then saveLocal();log("Local save")
   elseif a=="open" then openLocal()
-  elseif a=="new" then resetCode();projectName="MyProject";status="Новый проект"
+  elseif a=="new" then resetCode();projectName="MyProject";cloudProjectId=nil;currentBuildId=nil;status="Новый проект"
   elseif a=="cloud" then cloudSave()
   elseif a=="status" then if cloudReady and Cloud.isSignedIn() then checkBuild() else status="Сначала войди в аккаунт" end
   elseif a=="account" then screen="login";focus="email";love.keyboard.setTextInput(true)
