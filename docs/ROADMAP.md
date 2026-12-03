@@ -7,7 +7,7 @@
 - [x] Figma mobile IDE concept
 - [x] Lua syntax validation workflow
 - [x] Local project save/open/new in LÖVE2Droid client
-- [ ] Supabase Auth UI and session persistence (mobile HTTP transport pending)
+- [ ] Mobile login UI and secure session persistence (auth/network adapter added; Android runtime dependencies unverified)
 - [x] Private Storage bucket for APK artifacts
 - [x] Trusted Edge Function to enqueue builds (authenticated, RLS-scoped queue)
 - [x] Manual GitHub Actions APK worker for Java / .NET Android projects with path validation
