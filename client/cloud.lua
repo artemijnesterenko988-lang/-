@@ -54,7 +54,7 @@ function Cloud.saveProject(project)
   local ok,e=ensure(); if not ok then return nil,e end
   return request("POST",config.url.."/functions/v1/project-sync",{Authorization="Bearer "..session.access_token},json.encode(project))
 end
-function Cloud.deleteProject(id)
+function Cloud.enqueueBuild(projectId,language)\n  local ok,e=ensure(); if not ok then return nil,e end\n  return request("POST",config.url.."/functions/v1/enqueue-build",{Authorization="Bearer "..session.access_token},json.encode({project_id=projectId,language=language}))\nend\nfunction Cloud.getBuild(buildId)\n  local ok,e=ensure(); if not ok then return nil,e end\n  local url=config.url.."/rest/v1/mc_build_jobs?id=eq."..buildId.."&select=id,status,error_message,created_at,finished_at"\n  return request("GET",url,{Authorization="Bearer "..session.access_token,Prefer="return=representation"})\nend\nfunction Cloud.getBuildDownload(buildId)\n  local ok,e=ensure(); if not ok then return nil,e end\n  return request("POST",config.url.."/functions/v1/get-build-download",{Authorization="Bearer "..session.access_token},json.encode({build_id=buildId}))\nend\nfunction Cloud.deleteProject(id)
   local ok,e=ensure(); if not ok then return nil,e end
   return request("DELETE",config.url.."/functions/v1/project-sync",{Authorization="Bearer "..session.access_token},json.encode({id=id}))
 end
