@@ -48,11 +48,9 @@ create policy "mc_projects_update_own" on public.mc_projects for update to authe
 create policy "mc_projects_delete_own" on public.mc_projects for delete to authenticated using ((select auth.uid()) = user_id);
 create policy "mc_build_jobs_select_own" on public.mc_build_jobs for select to authenticated using ((select auth.uid()) = user_id);
 create policy "mc_build_jobs_insert_own" on public.mc_build_jobs for insert to authenticated with check ((select auth.uid()) = user_id and exists (select 1 from public.mc_projects p where p.id = project_id and p.user_id = (select auth.uid())));
-create policy "mc_build_jobs_update_own" on public.mc_build_jobs for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "mc_build_jobs_delete_own" on public.mc_build_jobs for delete to authenticated using ((select auth.uid()) = user_id);
 create policy "mc_artifacts_select_own" on public.mc_artifacts for select to authenticated using ((select auth.uid()) = user_id);
-create policy "mc_artifacts_insert_own" on public.mc_artifacts for insert to authenticated with check ((select auth.uid()) = user_id and exists (select 1 from public.mc_build_jobs b where b.id = build_id and b.user_id = (select auth.uid())));
 create policy "mc_artifacts_delete_own" on public.mc_artifacts for delete to authenticated using ((select auth.uid()) = user_id);
 grant select, insert, update, delete on public.mc_projects to authenticated;
-grant select, insert, update, delete on public.mc_build_jobs to authenticated;
-grant select, insert, delete on public.mc_artifacts to authenticated;
+grant select, insert, delete on public.mc_build_jobs to authenticated;
+grant select, delete on public.mc_artifacts to authenticated;
