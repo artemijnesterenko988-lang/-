@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Single-job Supabase queue worker. Secrets are supplied only by GitHub Actions."""
-import hashlib, json, os, pathlib, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
+import datetime, hashlib, json, os, pathlib, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
 
 BASE = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -37,7 +37,7 @@ def main():
         print("Queue empty.")
         return 0
     job = jobs[0]
-    claimed = patch_job(job["id"], {"status":"running","started_at":"now()"}, "&status=eq.queued")
+    claimed = patch_job(job["id"], {"status":"running","started_at":now_iso()}, "&status=eq.queued")
     if not claimed:
         print("Job was claimed by another worker.")
         return 0
@@ -78,7 +78,7 @@ def main():
                 "user_id":job["user_id"],"build_id":job["id"],"file_name":apk.name,
                 "storage_bucket":"mc-builds","storage_path":rel,"size_bytes":len(raw),"sha256":digest
             }, {"Prefer":"return=minimal"})
-        patch_job(job["id"], {"status":"succeeded","finished_at":"now()"})
+        patch_job(job["id"], {"status":"succeeded","finished_at":now_iso()})
         print("Build succeeded:", job["id"])
     except Exception as exc:
         msg = str(exc)[:1800]
