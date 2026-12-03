@@ -18,3 +18,10 @@ jobs:
       - name: Syntax check Lua client
         run: |
           find client -name '*.lua' -print0 | xargs -0 -r -n1 luac5.4 -p
+
+  python-worker-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Python build worker
+        run: python3 -m py_compile scripts/build_worker.py
