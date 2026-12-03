@@ -3,7 +3,7 @@ create extension if not exists vector with schema extensions;
 create table if not exists public.profiles (
  id uuid primary key references auth.users(id) on delete cascade,
  display_name text, system_prompt text,
- preferences jsonb not null default '{"model":"gpt-4o-mini","temperature":0.7,"code_mode":false}'::jsonb,
+ preferences jsonb not null default '{"model":"claude-opus-5-5","temperature":0.7,"code_mode":false}'::jsonb,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table if not exists public.chats (
