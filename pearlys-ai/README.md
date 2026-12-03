@@ -7,15 +7,16 @@ Mobile AI assistant client for the existing MultiCompiler repository. This app l
 - User-owned chats, messages, memories and documents protected by RLS.
 - ai-chat Edge Function calls an OpenAI-compatible chat API and embedding API.
 - pgvector retrieval uses 1536-dimensional embeddings.
-- The LLM API key is only a Supabase Edge Function secret.
+- The Anthropic API key is only a Supabase Edge Function secret. Embeddings use a separate OpenAI-compatible embedding endpoint and key.
 - Edge Function supports SSE; the mobile client uses LuaSec's streaming sink when available and renders deltas. This is synchronous streaming: the UI can redraw between chunks, but input is blocked while the HTTPS request is active.
 
 ## Required Edge Function secrets
 Set these in Supabase Dashboard → Edge Functions → Secrets:
-- LLM_API_KEY: your provider API key.
-- LLM_BASE_URL: provider's OpenAI-compatible base URL, e.g. https://api.openai.com/v1.
-- LLM_MODEL: chat model id, e.g. gpt-4o-mini.
-- LLM_EMBEDDING_MODEL: embedding model compatible with 1536 dimensions, e.g. text-embedding-3-small.
+- ANTHROPIC_API_KEY: your Anthropic API key.
+- ANTHROPIC_MODEL: claude-opus-5-5 (default; optional).
+- EMBEDDING_API_KEY: an OpenAI-compatible embedding provider key. Anthropic does not provide an embeddings endpoint.
+- EMBEDDING_BASE_URL: https://api.openai.com/v1 (optional).
+- EMBEDDING_MODEL: text-embedding-3-small (must produce 1536 dimensions).
 
 Supabase supplies SUPABASE_URL and SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEYS. Never put a secret/service-role key in the app.
 
