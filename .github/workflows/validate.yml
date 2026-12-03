@@ -1,0 +1,20 @@
+name: Validate MultiCompiler sources
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lua-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+      - name: Syntax check Lua client
+        run: |
+          find client -name '*.lua' -print0 | xargs -0 -r -n1 luac5.4 -p
