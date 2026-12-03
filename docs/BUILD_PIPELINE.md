@@ -21,9 +21,12 @@
 - Validate file count, path traversal, source size, language, and target before building.
 - Store build artifacts in a private bucket and issue short-lived signed URLs.
 
-## Actual APK support status
-The current workflow only validates Lua syntax. APK compilation is not yet wired to the mobile BUILD button.
-- Java: requires a complete Android Gradle project and Android SDK.
-- C#: requires a .NET Android project and matching .NET Android workload.
-- Lua: requires an Android LÖVE runtime/template and app metadata/signing configuration.
-A generic source folder cannot be safely turned into a working APK without those project inputs.
+## Current APK worker implementation
+- The queue worker polls Supabase every five minutes and can also be run manually.
+- Java snippets with a `Main.java` class and `static void main(String[] args)` are wrapped in a generated minimal Android Gradle app.
+- C# snippets with `Program.cs` and a static `Main` method are wrapped in a generated .NET Android app.
+- APKs are uploaded to the private `mc-builds` bucket and exposed through short-lived signed URLs.
+- Lua syntax validation is available in the client. Lua-to-APK packaging is still not implemented; it needs a compatible LÖVE Android runtime template and signing configuration.
+- The worker requires GitHub Actions secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never put the service-role key in the mobile client.
+- Android runtime registration still depends on LuaSec/LuaSocket/dkjson being available in the installed LÖVE2Droid runtime; desktop CI cannot verify those Android native modules.
+
