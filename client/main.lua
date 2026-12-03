@@ -1,256 +1,160 @@
 local font, smallFont
-local tabs = {"Lua", "Java", "C#"}
-local activeTab = 1
-local defaults = {
-    [1] = 'print("Hello from MultiCompiler!")\n\nfunction love.load()\n    print("LÖVE app started")\nend',
-    [2] = 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello!");\n    }\n}',
-    [3] = 'using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine("Hello!");\n    }\n}'
+local tabs={"Lua","Java","C#"}
+local defaults={
+ [1]='print("Hello from MultiCompiler!")\n\nfunction love.load()\n    print("LÖVE app started")\nend',
+ [2]='public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello!");\n    }\n}',
+ [3]='using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine("Hello!");\n    }\n}'
 }
-local code = {}
-local projectName = "MyProject"
-local status = "Готово. Проект хранится на устройстве."
-local output = {"MultiCompiler 0.2 — local projects"}
-local scrollY = 0
-local editorFocused = false
-local buttons = {}
-
-local function log(s)
-    table.insert(output, tostring(s))
-    if #output > 80 then table.remove(output, 1) end
+local code={}
+local activeTab=1
+local projectName="MyProject"
+local status="Локальный режим"
+local output={"MultiCompiler — mobile IDE"}
+local buttons={}
+local screen="editor"
+local email,password="", ""
+local focus="code"
+local Cloud,cloudError
+local cloudReady=false
+local cloudUser=""
+local function log(s) table.insert(output,tostring(s)); if #output>50 then table.remove(output,1) end end
+local function resetCode() code={[1]=defaults[1],[2]=defaults[2],[3]=defaults[3]} end
+local function path(i) return "projects/"..projectName.."/"..({"main.lua","Main.java","Program.cs"})[i] end
+local function saveLocal()
+ love.filesystem.createDirectory("projects/"..projectName)
+ for i=1,3 do local ok,err=love.filesystem.write(path(i),code[i]); if not ok then status="Ошибка сохранения";log(err);return false end end
+ love.filesystem.write("projects/"..projectName.."/project.txt","MultiCompiler v1\n"..projectName)
+ status="Сохранено на телефоне"; return true
 end
-
-local function dims()
-    return love.graphics.getDimensions()
+local function openLocal()
+ local loaded={}
+ for i=1,3 do local data=love.filesystem.read(path(i)); if not data then status="Локальный проект не найден";return false end;loaded[i]=data end
+ code=loaded;status="Проект открыт";return true
 end
-
-local function resetCode()
-    code = {[1]=defaults[1], [2]=defaults[2], [3]=defaults[3]}
+local function cloudInit()
+ local ok,res=pcall(require,"cloud")
+ if ok then Cloud=res;cloudReady=true else cloudError=tostring(res);cloudReady=false end
 end
-
-local function projectPath(tab)
-    local names = {"main.lua", "Main.java", "Program.cs"}
-    return "projects/" .. projectName .. "/" .. names[tab]
+local function cloudSave()
+ if not cloudReady then status="Облако недоступно: нет HTTPS-модулей";log(cloudError or "Проверь LuaSec/LuaSocket/dkjson");return end
+ saveLocal()
+ local lang=({"lua","java","csharp"})[activeTab]
+ local file=({ "main.lua","Main.java","Program.cs" })[activeTab]
+ local result,err=Cloud.saveProject({name=projectName,language=lang,source_files={[file]=code[activeTab]}})
+ if not result then status="Ошибка облака";log(err);return end
+ status="Проект отправлен в облако";log("Cloud save OK")
 end
-
-local function saveProject()
-    love.filesystem.createDirectory("projects/" .. projectName)
-    local files = {
-        {projectPath(1), code[1]},
-        {projectPath(2), code[2]},
-        {projectPath(3), code[3]}
-    }
-    for _, item in ipairs(files) do
-        local ok, err = love.filesystem.write(item[1], item[2])
-        if not ok then
-            status = "Ошибка сохранения"
-            log(err or "Не удалось записать файл")
-            return false
-        end
-    end
-    love.filesystem.write("projects/" .. projectName .. "/project.txt", "MultiCompiler project v1\n" .. projectName)
-    status = "Проект сохранён локально"
-    log("Сохранено: " .. projectName)
-    return true
+local function cloudList()
+ if not cloudReady then status="HTTPS-модули не установлены";return end
+ local result,err=Cloud.listProjects()
+ if not result then status="Не удалось загрузить облако";log(err);return end
+ local n=result.projects and #result.projects or 0
+ status="Облако: проектов "..n
+ for i,p in ipairs(result.projects or {}) do log(p.name.." ["..p.language.."]") end
 end
-
-local function openProject()
-    local names = {"main.lua", "Main.java", "Program.cs"}
-    local loaded = {}
-    for i, name in ipairs(names) do
-        local path = "projects/" .. projectName .. "/" .. name
-        if not love.filesystem.getInfo(path) then
-            status = "Проект не найден"
-            log("Нет файла " .. path .. ". Сначала нажми SAVE.")
-            return false
-        end
-        local data, err = love.filesystem.read(path)
-        if not data then
-            status = "Ошибка открытия"
-            log(err or path)
-            return false
-        end
-        loaded[i] = data
-    end
-    code = loaded
-    status = "Проект открыт: " .. projectName
-    log("Открыт проект " .. projectName)
-    return true
-end
-
-local function newProject()
-    projectName = "MyProject"
-    resetCode()
-    activeTab = 1
-    scrollY = 0
-    status = "Создан новый проект"
-    log("Новый проект создан")
-end
-
 function love.load()
-    love.graphics.setDefaultFilter("nearest", "nearest")
-    font = love.graphics.newFont(16)
-    smallFont = love.graphics.newFont(12)
-    love.graphics.setFont(font)
-    resetCode()
-    if love.filesystem.getInfo("projects/" .. projectName .. "/main.lua") then
-        openProject()
-    else
-        saveProject()
-    end
+ love.graphics.setDefaultFilter("nearest","nearest")
+ font=love.graphics.newFont(15);smallFont=love.graphics.newFont(11);love.graphics.setFont(font)
+ resetCode();if not openLocal() then saveLocal() end
+ cloudInit()
+ if not cloudReady then log("Cloud unavailable: "..(cloudError or "missing dependencies")) end
 end
-
-local function drawButton(x,y,w,h,label,active)
-    love.graphics.setColor(active and .20 or .13, active and .48 or .16, active and .72 or .20, 1)
-    love.graphics.rectangle("fill",x,y,w,h,8,8)
-    love.graphics.setColor(1,1,1,1)
-    love.graphics.printf(label,x,y+h/2-8,w,"center")
+local function btn(x,y,w,h,label,action,active)
+ love.graphics.setColor(active and .12 or .13,active and .38 or .16,active and .62 or .20,1)
+ love.graphics.rectangle("fill",x,y,w,h,7,7)
+ love.graphics.setColor(1,1,1,1);love.graphics.printf(label,x,y+h/2-7,w,"center")
+ buttons[#buttons+1]={x=x,y=y,w=w,h=h,action=action}
 end
-
-local function hit(x,y,b)
-    return x>=b.x and x<=b.x+b.w and y>=b.y and y<=b.y+b.h
-end
-
+local function inside(x,y,b) return x>=b.x and x<=b.x+b.w and y>=b.y and y<=b.y+b.h end
 function love.draw()
-    local w,h = dims()
-    love.graphics.clear(.055,.065,.085,1)
-    love.graphics.setColor(.10,.12,.16,1)
-    love.graphics.rectangle("fill",0,0,w,58)
-    love.graphics.setColor(1,1,1,1)
-    love.graphics.print("MultiCompiler",16,17)
-    love.graphics.setFont(smallFont)
-    love.graphics.setColor(.55,.75,1,1)
-    love.graphics.printf(projectName, w-150, 22, 134, "right")
-    love.graphics.setFont(font)
-
-    buttons = {}
-    local top = 70
-    local tabW = math.min(72, (w-150)/3)
-    for i,name in ipairs(tabs) do
-        local x = 16+(i-1)*(tabW+6)
-        drawButton(x,top,tabW,36,name,activeTab==i)
-        buttons[#buttons+1] = {x=x,y=top,w=tabW,h=36,tab=i}
-    end
-    local buildW = 92
-    local buildX = w-buildW-16
-    drawButton(buildX,top,buildW,36,"BUILD APK",false)
-    buttons[#buttons+1] = {x=buildX,y=top,w=buildW,h=36,action="build"}
-
-    local actionsY = 114
-    local gap = 8
-    local actionW = (w-32-gap*2)/3
-    local actions = {{"SAVE","save"},{"OPEN","open"},{"NEW","new"}}
-    for i,a in ipairs(actions) do
-        local x=16+(i-1)*(actionW+gap)
-        drawButton(x,actionsY,actionW,32,a[1],false)
-        buttons[#buttons+1]={x=x,y=actionsY,w=actionW,h=32,action=a[2]}
-    end
-
-    local editorY, editorH = 158, math.max(130,h-282)
-    love.graphics.setColor(.075,.085,.11,1)
-    love.graphics.rectangle("fill",16,editorY,w-32,editorH,8,8)
-    love.graphics.setFont(smallFont)
-    love.graphics.setColor(.55,.75,1,1)
-    love.graphics.print(({ "main.lua", "Main.java", "Program.cs" })[activeTab],26,editorY+8)
-    love.graphics.setScissor(24,editorY+28,w-48,editorH-36)
-    love.graphics.setColor(.86,.90,.96,1)
-    love.graphics.printf(code[activeTab],28,editorY+34-scrollY,w-56,"left")
-    love.graphics.setScissor()
-
-    love.graphics.setColor(.12,.14,.18,1)
-    love.graphics.rectangle("fill",16,h-112,w-32,96,8,8)
-    love.graphics.setFont(smallFont)
-    love.graphics.setColor(.50,.80,1,1)
-    love.graphics.print("CONSOLE  •  "..status,26,h-104)
-    love.graphics.setColor(.78,.82,.88,1)
-    local first=math.max(1,#output-3)
-    for i=first,#output do
-        love.graphics.print("> "..output[i],26,h-82+(i-first)*17)
-    end
-    love.graphics.setFont(smallFont)
-    love.graphics.setColor(.55,.60,.68,1)
-    love.graphics.printf("Тапни по коду для ввода • SAVE сохраняет на телефоне",16,h-14,w-32,"left")
+ local w,h=love.graphics.getDimensions();love.graphics.clear(.045,.055,.075,1)
+ love.graphics.setColor(.10,.12,.16,1);love.graphics.rectangle("fill",0,0,w,52)
+ love.graphics.setColor(1,1,1,1);love.graphics.print("MultiCompiler",14,15)
+ love.graphics.setFont(smallFont);love.graphics.setColor(.6,.75,1,1)
+ love.graphics.printf(cloudReady and "CLOUD READY" or "LOCAL MODE",w-130,20,116,"right")
+ love.graphics.setFont(font);buttons={}
+ if screen=="login" then
+  love.graphics.setColor(1,1,1,1);love.graphics.print("Supabase account",20,80)
+  love.graphics.setColor(.12,.14,.18,1);love.graphics.rectangle("fill",18,120,w-36,42,6,6)
+  love.graphics.rectangle("fill",18,176,w-36,42,6,6)
+  love.graphics.setColor(.85,.88,.95,1);love.graphics.print(email=="" and "Email" or email,28,132)
+  love.graphics.print(password=="" and "Password" or string.rep("*",#password),28,188)
+  btn(18,238,(w-44)/2,42,"SIGN IN","signin")
+  btn(26+(w-44)/2,238,(w-44)/2,42,"REGISTER","signup")
+  btn(18,290,w-36,38,"BACK","back")
+  love.graphics.setFont(smallFont);love.graphics.setColor(.7,.73,.8,1);love.graphics.printf(status,18,350,w-36,"left")
+ else
+  local tabW=math.min(70,(w-148)/3)
+  for i,n in ipairs(tabs) do btn(14+(i-1)*(tabW+5),64,tabW,34,n,"tab"..i,activeTab==i) end
+  btn(w-106,64,92,34,"BUILD","build")
+  local gap=6;local aw=(w-28-gap*3)/4
+  btn(14,106,aw,32,"SAVE","save")
+  btn(20+aw,106,aw,32,"OPEN","open")
+  btn(26+aw*2,106,aw,32,"NEW","new")
+  btn(32+aw*3,106,aw,32,"CLOUD","cloud")
+  local ey=148;local eh=math.max(100,h-278)
+  love.graphics.setColor(.075,.085,.11,1);love.graphics.rectangle("fill",14,ey,w-28,eh,7,7)
+  love.graphics.setFont(smallFont);love.graphics.setColor(.55,.75,1,1)
+  love.graphics.print(({"main.lua","Main.java","Program.cs"})[activeTab],24,ey+8)
+  love.graphics.setColor(.88,.9,.95,1);love.graphics.setScissor(22,ey+26,w-44,eh-32)
+  love.graphics.printf(code[activeTab],24,ey+30,w-48,"left")
+  love.graphics.setScissor()
+  love.graphics.setColor(.12,.14,.18,1);love.graphics.rectangle("fill",14,h-118,w-28,100,7,7)
+  love.graphics.setColor(.55,.8,1,1);love.graphics.print("CONSOLE • "..status,22,h-110)
+  love.graphics.setColor(.8,.83,.88,1)
+  for i=math.max(1,#output-3),#output do love.graphics.print("> "..output[i],22,h-88+(i-math.max(1,#output-3))*16) end
+  love.graphics.setFont(smallFont);love.graphics.setColor(.55,.6,.68,1)
+  love.graphics.printf("Tap code to type • Account menu for cloud sign-in",14,h-14,w-28,"left")
+  btn(w-106,14,92,30,"ACCOUNT","account")
+ end
 end
-
+local function doAuth(kind)
+ if not cloudReady then status="Нет HTTPS-библиотек";log(cloudError or "Cloud modules missing");return end
+ if email=="" or password=="" then status="Введи email и пароль";return end
+ local data,err
+ if kind=="signup" then data,err=Cloud.signUp(email,password) else data,err=Cloud.signIn(email,password) end
+ if not data then status="Ошибка авторизации";log(err);return end
+ if not Cloud.isSignedIn() then status="Проверь почту для подтверждения регистрации";return end
+ status="Вход выполнен";screen="editor";focus="code";log("Supabase sign-in successful");cloudList()
+end
 function love.textinput(t)
-    if editorFocused then
-        code[activeTab] = code[activeTab] .. t
-    end
+ if screen=="login" then
+  if focus=="email" then email=email..t elseif focus=="password" then password=password..t end
+ elseif focus=="code" then code[activeTab]=code[activeTab]..t end
 end
-
 function love.keypressed(key)
-    if key=="backspace" and editorFocused then
-        code[activeTab] = code[activeTab]:sub(1,-2)
-    elseif key=="return" and editorFocused then
-        code[activeTab] = code[activeTab] .. "\n"
-    elseif key=="escape" then
-        editorFocused = false
-        love.keyboard.setTextInput(false)
-    end
+ if key=="escape" then if screen=="login" then screen="editor" else focus="none" end;love.keyboard.setTextInput(false);return end
+ if key=="backspace" then
+  if screen=="login" then if focus=="email" then email=email:sub(1,-2) elseif focus=="password" then password=password:sub(1,-2) end
+  elseif focus=="code" then code[activeTab]=code[activeTab]:sub(1,-2) end
+ elseif key=="return" then
+  if screen=="login" and focus=="email" then focus="password"
+  elseif screen=="editor" and focus=="code" then code[activeTab]=code[activeTab].."\n" end
+ end
 end
-
-local function build()
-    saveProject()
-    if activeTab==1 then
-        local compiler = loadstring or load
-        local chunk,err = compiler(code[1])
-        if chunk then
-            status = "Lua: синтаксис OK (пока не APK)"
-            log("Lua syntax check: OK")
-        else
-            status = "Ошибка Lua"
-            log(err)
-        end
-    elseif activeTab==2 then
-        status = "Java: ожидает облачную сборку"
-        log("Java source saved. Cloud build connection pending.")
-    else
-        status = "C#: ожидает облачную сборку"
-        log("C# source saved. Cloud build connection pending.")
-    end
+local function press(x,y)
+ for _,b in ipairs(buttons) do if inside(x,y,b) then
+  local a=b.action
+  if a:match("^tab") then activeTab=tonumber(a:sub(4));focus="none"
+  elseif a=="save" then saveLocal();log("Local save")
+  elseif a=="open" then openLocal()
+  elseif a=="new" then resetCode();projectName="MyProject";status="Новый проект"
+  elseif a=="cloud" then cloudSave()
+  elseif a=="account" then screen="login";focus="email";love.keyboard.setTextInput(true)
+  elseif a=="signin" or a=="signup" then doAuth(a)
+  elseif a=="back" then screen="editor";focus="none";love.keyboard.setTextInput(false)
+  elseif a=="build" then
+   saveLocal()
+   if activeTab==1 then local fn=loadstring or load;local chunk,err=fn(code[1]);if chunk then status="Lua syntax OK (APK ещё не собирается)" else status="Lua syntax error";log(err) end
+   else status="Cloud APK build not connected";log("Java/C# APK build is not yet available from mobile UI") end
+  end
+  return
+ end end
+ if screen=="login" then
+  if y>=120 and y<=162 then focus="email" elseif y>=176 and y<=218 then focus="password" end
+  love.keyboard.setTextInput(true)
+ elseif y>=148 and y<love.graphics.getHeight()-120 then focus="code";love.keyboard.setTextInput(true) end
 end
-
-local function handlePress(x,y)
-    local w,h=dims()
-    for _,b in ipairs(buttons) do
-        if hit(x,y,b) then
-            if b.tab then
-                activeTab=b.tab
-                editorFocused=false
-                love.keyboard.setTextInput(false)
-            elseif b.action=="build" then
-                editorFocused=false
-                love.keyboard.setTextInput(false)
-                build()
-            elseif b.action=="save" then
-                editorFocused=false
-                love.keyboard.setTextInput(false)
-                saveProject()
-            elseif b.action=="open" then
-                editorFocused=false
-                love.keyboard.setTextInput(false)
-                openProject()
-            elseif b.action=="new" then
-                editorFocused=false
-                love.keyboard.setTextInput(false)
-                newProject()
-            end
-            return
-        end
-    end
-    if y>=158 and y<h-120 then
-        editorFocused=true
-        love.keyboard.setTextInput(true)
-    end
-end
-
-function love.touchpressed(id,x,y,dx,dy,pressure)
-    handlePress(x,y)
-end
-
-function love.mousepressed(x,y,button)
-    if button==1 then handlePress(x,y) end
-end
-
-function love.quit()
-    saveProject()
-end
+function love.touchpressed(id,x,y) press(x,y) end
+function love.mousepressed(x,y,b) if b==1 then press(x,y) end end
+function love.quit() saveLocal() end
