@@ -144,13 +144,24 @@ local function checkBuild()
  end
 end
 local function doAuth(kind)
- if not cloudReady then status="Нет HTTPS-библиотек";log(cloudError or "Cloud modules missing");return end
- if email=="" or password=="" then status="Введи email и пароль";return end
+ if not cloudReady then
+  status="Облако не подключено: HTTPS-модули недоступны"
+  log(cloudError or "Установи совместимые LuaSec, LuaSocket и dkjson для Android.")
+  return
+ end
+ email=email:match("^%s*(.-)%s*$") or ""
+ if email=="" or not email:find("@",1,true) then status="Введи корректный email";return end
+ if #password<6 then status="Пароль должен содержать минимум 6 символов";return end
  local data,err
  if kind=="signup" then data,err=Cloud.signUp(email,password) else data,err=Cloud.signIn(email,password) end
  if not data then status="Ошибка авторизации";log(err);return end
- if not Cloud.isSignedIn() then status="Проверь почту для подтверждения регистрации";return end
- status="Вход выполнен";screen="editor";focus="code";log("Supabase sign-in successful");cloudList()
+ if not Cloud.isSignedIn() then
+  status="Аккаунт создан. Подтверди email, затем выполни вход."
+  log("Supabase требует подтверждение почты. Проверь папку Спам.")
+  return
+ end
+ status="Вход выполнен";screen="editor";focus="code";love.keyboard.setTextInput(false)
+ log("Supabase sign-in successful");cloudList()
 end
 function love.textinput(t)
  if screen=="login" then
