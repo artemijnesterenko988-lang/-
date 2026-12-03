@@ -26,7 +26,7 @@ class GeneratedProjectTests(unittest.TestCase):
             self.assertIn("import com.multicompiler.user.Main;", activity.read_text(encoding="utf-8"))
             self.assertIn("Main.main(new String[0])", activity.read_text(encoding="utf-8"))
             self.assertTrue((root / "app/src/main/AndroidManifest.xml").exists())
-            self.assertIn("android-application", (root / "app/build.gradle").read_text(encoding="utf-8"))
+            self.assertIn("com.android.application", (root / "app/build.gradle").read_text(encoding="utf-8"))
 
     def test_java_existing_package_is_preserved(self):
         with tempfile.TemporaryDirectory() as temp:
