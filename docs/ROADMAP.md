@@ -6,7 +6,7 @@
 - [x] Row Level Security ownership policies
 - [x] Figma mobile IDE concept
 - [x] Lua syntax validation workflow
-- [ ] Project save/open in mobile client
+- [x] Local project save/open/new in LÖVE2Droid client
 - [ ] Supabase Auth UI and session persistence
 - [x] Private Storage bucket for APK artifacts
 - [x] Trusted Edge Function to enqueue builds (authenticated, RLS-scoped queue)
