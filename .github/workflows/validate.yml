@@ -24,4 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate Python build worker
-        run: python3 -m py_compile scripts/build_worker.py
+        run: |
+          python3 -m py_compile scripts/build_worker.py
+          python3 scripts/test_build_worker.py
