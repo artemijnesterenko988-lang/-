@@ -28,31 +28,46 @@ function required(name: string): string {
   if (!value) throw new Error("На сервере не настроен секрет " + name);
   return value;
 }
-function apiBase() {
-  return (Deno.env.get("LLM_BASE_URL") || "https://api.openai.com/v1").replace(/\/+$/, "");
+function embeddingBase() {
+  return (Deno.env.get("EMBEDDING_BASE_URL") || "https://api.openai.com/v1").replace(/\/+$/, "");
 }
-async function llm(path: string, body: unknown) {
-  const response = await fetch(apiBase() + path, {
+async function anthropicRequest(body: unknown) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { Authorization: "Bearer " + required("LLM_API_KEY"), "Content-Type": "application/json" },
+    headers: {
+      "x-api-key": required("ANTHROPIC_API_KEY"),
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error("LLM API HTTP " + response.status + ": " + detail.slice(0, 900));
+    throw new Error("Anthropic API HTTP " + response.status + ": " + detail.slice(0, 900));
   }
   return response;
 }
 async function embed(input: string): Promise<number[]> {
-  const response = await llm("/embeddings", {
-    model: Deno.env.get("LLM_EMBEDDING_MODEL") || "text-embedding-3-small",
-    input,
-    dimensions: 1536,
+  const response = await fetch(embeddingBase() + "/embeddings", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + required("EMBEDDING_API_KEY"), "Content-Type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("EMBEDDING_MODEL") || "text-embedding-3-small", input, dimensions: 1536 }),
   });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error("Embedding API HTTP " + response.status + ": " + detail.slice(0, 700));
+  }
   const data = await response.json();
-  const vector = data?.data?.[0]?.embedding;
-  if (!Array.isArray(vector) || vector.length !== 1536) throw new Error("Embedding model must return 1536 dimensions.");
+  const vector = data && data.data && data.data[0] && data.data[0].embedding;
+  if (!Array.isArray(vector) || vector.length !== 1536) throw new Error("Embedding model must return exactly 1536 dimensions.");
   return vector;
+}
+async function anthropicText(system: string, messages: Array<{role:string;content:string}>, model: string, maxTokens = 16384): Promise<string> {
+  const response = await anthropicRequest({ model, max_tokens: maxTokens, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system, messages });
+  const data = await response.json();
+  const text = (data.content || []).filter((block: any) => block.type === "text").map((block: any) => block.text || "").join("");
+  if (!text.trim()) throw new Error("Anthropic returned an empty text response.");
+  return text;
 }
 function chunks(text: string, size = 2600, overlap = 250): string[] {
   const result: string[] = [];
@@ -70,36 +85,22 @@ function isUuid(value: unknown): value is string {
 }
 
 // Automatic memory is opt-in. Extract only stable, non-sensitive facts explicitly stated by the user.
-async function saveAutomaticMemories(supabase: any, userId: string, model: string, userMessage: string, answer: string) {
+async function saveAutomaticMemories(supabase: any, userId: string, model: string, userMessage: string) {
   try {
-    const extraction = await llm("/chat/completions", {
-      model,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "Извлеки из сообщения пользователя максимум 3 полезных долговременных факта: устойчивые предпочтения, проекты, рабочие инструменты или явно заявленные цели. Бери факты ТОЛЬКО из текста пользователя, не из ответа ассистента. Не сохраняй разовые вопросы, догадки, пароли, токены, контакты, точные идентификаторы, финансовые сведения, а также сведения о здоровье, религии, политике, сексуальной жизни, расе/этничности или криминальной истории. Не делай выводов. Если сохранять нечего, верни пустой массив. Ответ строго JSON: {\"memories\":[{\"content\":\"...\",\"importance\":2}]}." },
-        { role: "user", content: userMessage.slice(0, 8000) }
-      ]
-    });
-    const data = await extraction.json();
-    const raw = data?.choices?.[0]?.message?.content;
-    if (typeof raw !== "string") return;
-    const parsed = JSON.parse(raw);
+    const raw = await anthropicText("Извлеки максимум 3 полезных долговременных факта из сообщения пользователя. Бери факты только из его текста: устойчивые предпочтения, проекты, рабочие инструменты, явно заявленные цели. Не сохраняй разовые вопросы, догадки, пароли, токены, контакты, точные идентификаторы, финансовые сведения, а также сведения о здоровье, религии, политике, сексуальной жизни, расе/этничности или криминальной истории. Не делай выводов. Если сохранять нечего, верни пустой массив. Ответ строго JSON без Markdown: {\"memories\":[{\"content\":\"...\",\"importance\":2}]}",
+      [{ role: "user", content: userMessage.slice(0, 8000) }], model, 1200);
+    const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    const parsed = JSON.parse(cleaned);
     const candidates = Array.isArray(parsed.memories) ? parsed.memories.slice(0, 3) : [];
     for (const item of candidates) {
-      const content = String(item?.content || "").trim().slice(0, 500);
+      const content = String(item && item.content || "").trim().slice(0, 500);
       if (content.length < 8) continue;
-      const importance = Math.max(1, Math.min(5, Number(item?.importance) || 2));
-      const { data: existing } = await supabase.from("memories").select("id,content").eq("user_id", userId).ilike("content", content).limit(1);
-      if (existing?.length) continue;
-      await supabase.from("memories").insert({
-        user_id: userId, content, source: "auto", importance
-      });
+      const importance = Math.max(1, Math.min(5, Number(item.importance) || 2));
+      const { data: existing } = await supabase.from("memories").select("id,content").eq("user_id", userId).eq("content", content).limit(1);
+      if (existing && existing.length) continue;
+      await supabase.from("memories").insert({ user_id: userId, content, source: "auto", importance });
     }
-  } catch (error) {
-    // Memory extraction is optional: never fail the chat because this auxiliary step failed.
-    console.error("Automatic memory extraction failed:", error);
-  }
+  } catch (error) { console.error('Automatic memory extraction failed:', error); }
 }
 
 Deno.serve(async (req: Request) => {
@@ -205,77 +206,77 @@ Deno.serve(async (req: Request) => {
       { role: "system", content: system },
       ...(history || []).reverse().map((m: any) => ({ role: m.role, content: m.content })),
     ];
-    const model = String(body.model || profile?.preferences?.model || Deno.env.get("LLM_MODEL") || "gpt-4o-mini").slice(0, 120);
-    const temperature = Math.max(0, Math.min(2, Number(body.temperature ?? profile?.preferences?.temperature ?? 0.7)));
+    const model = String(body.model || profile?.preferences?.model || Deno.env.get("ANTHROPIC_MODEL") || "claude-opus-5-5").slice(0, 120);
     const shouldStream = body.stream === true;
+    const anthropicMessages = (history || []).reverse().map((m: any) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      content: String(m.content || ""),
+    }));
+    const anthropicBody = {
+      model, max_tokens: 16384, thinking: { type: "adaptive" },
+      output_config: { effort: "medium" }, system, messages: anthropicMessages,
+    };
 
     if (!shouldStream) {
-      const upstream = await llm("/chat/completions", { model, messages, temperature, stream: false });
+      const upstream = await anthropicRequest(anthropicBody);
       const result = await upstream.json();
-      const answer = result?.choices?.[0]?.message?.content;
-      if (typeof answer !== "string" || !answer.trim()) throw new Error("LLM returned an empty answer");
-      const { error: saveError } = await supabase.from("messages").insert({
-        chat_id: chatId, user_id: userId, role: "assistant", content: answer,
-        metadata: { model, code_mode: codeMode },
-      });
+      const answer = (result.content || []).filter((block: any) => block.type === "text").map((block: any) => block.text || "").join("");
+      if (!answer.trim()) throw new Error("Anthropic returned an empty answer");
+      const { error: saveError } = await supabase.from("messages").insert({ chat_id: chatId, user_id: userId, role: "assistant", content: answer, metadata: { model, provider: "anthropic", code_mode: codeMode } });
       if (saveError) throw saveError;
       await supabase.from("chats").update({ updated_at: new Date().toISOString() }).eq("id", chatId).eq("user_id", userId);
-      if (autoMemory) await saveAutomaticMemories(supabase, userId, model, message, answer);
-      return json({ ok: true, chat_id: chatId, answer, model });
+      if (autoMemory) await saveAutomaticMemories(supabase, userId, model, message);
+      return json({ ok: true, chat_id: chatId, answer, model, provider: "anthropic" });
     }
 
-    const upstream = await llm("/chat/completions", { model, messages, temperature, stream: true });
-    if (!upstream.body) throw new Error("LLM provider did not return a streaming body");
+    const upstream = await anthropicRequest({ ...anthropicBody, stream: true });
+    if (!upstream.body) throw new Error("Anthropic did not return a streaming body");
     const reader = upstream.body.getReader();
     const decoder = new TextDecoder();
     const encoder = new TextEncoder();
-    let buffer = "";
-    let fullAnswer = "";
+    let buffer = ""; let fullAnswer = ""; let saved = false;
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {
         try {
-          const { value, done } = await reader.read();
-          if (done) {
-            if (buffer.startsWith("data: ")) {
-              const raw = buffer.slice(6).trim();
-              if (raw && raw !== "[DONE]") {
+          const result = await reader.read();
+          if (result.done) {
+            if (buffer.trim()) {
+              const line = buffer.split("\n").find((value) => value.startsWith("data: "));
+              if (line) {
                 try {
-                  const event = JSON.parse(raw);
-                  const delta = event?.choices?.[0]?.delta?.content;
-                  if (typeof delta === "string") fullAnswer += delta;
-                } catch { /* ignore trailing non-JSON SSE line */ }
+                  const event = JSON.parse(line.slice(6));
+                  if (event.type === "content_block_delta" && event.delta?.type === "text_delta") {
+                    const delta = String(event.delta.text || "");
+                    if (delta) { fullAnswer += delta; controller.enqueue(encoder.encode("data: " + JSON.stringify({ choices: [{ delta: { content: delta } }] }) + "\n\n")); }
+                  }
+                } catch { /* ignore incomplete final SSE event */ }
               }
-              buffer = "";
             }
-            if (fullAnswer.trim()) {
-              await supabase.from("messages").insert({
-                chat_id: chatId, user_id: userId, role: "assistant", content: fullAnswer,
-                metadata: { model, code_mode: codeMode },
-              });
+            if (fullAnswer.trim() && !saved) {
+              const { error: saveError } = await supabase.from("messages").insert({ chat_id: chatId, user_id: userId, role: "assistant", content: fullAnswer, metadata: { model, provider: "anthropic", code_mode: codeMode } });
+              if (saveError) throw saveError;
               await supabase.from("chats").update({ updated_at: new Date().toISOString() }).eq("id", chatId).eq("user_id", userId);
-              if (autoMemory) await saveAutomaticMemories(supabase, userId, model, message, fullAnswer);
+              if (autoMemory) await saveAutomaticMemories(supabase, userId, model, message);
+              saved = true;
             }
             controller.enqueue(encoder.encode("data: " + JSON.stringify({ done: true, chat_id: chatId }) + "\n\n"));
-            controller.close();
-            return;
+            controller.close(); return;
           }
-          const chunk = decoder.decode(value, { stream: true });
-          buffer += chunk;
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-            const raw = line.slice(6).trim();
-            if (raw === "[DONE]") continue;
-            try {
-              const event = JSON.parse(raw);
-              const delta = event?.choices?.[0]?.delta?.content;
-              if (typeof delta === "string") fullAnswer += delta;
-            } catch { /* ignore non-JSON SSE lines */ }
+          buffer += decoder.decode(result.value, { stream: true });
+          const events = buffer.split("\n\n"); buffer = events.pop() || "";
+          for (const rawEvent of events) {
+            const dataLine = rawEvent.split("\n").find((line) => line.startsWith("data: "));
+            if (!dataLine) continue;
+            const event = JSON.parse(dataLine.slice(6));
+            if (event.type === "error") throw new Error(event.error?.message || "Anthropic stream error");
+            if (event.type === "content_block_delta" && event.delta?.type === "text_delta") {
+              const delta = String(event.delta.text || ""); if (!delta) continue;
+              fullAnswer += delta;
+              controller.enqueue(encoder.encode("data: " + JSON.stringify({ choices: [{ delta: { content: delta } }] }) + "\n\n"));
+            }
           }
-          controller.enqueue(encoder.encode(chunk));
         } catch (error) {
-          controller.enqueue(encoder.encode("event: error\ndata: " + JSON.stringify({ error: String(error) }) + "\n\n"));
+          controller.enqueue(encoder.encode("data: " + JSON.stringify({ error: String(error) }) + "\n\n"));
           controller.close();
         }
       },
