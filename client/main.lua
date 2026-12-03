@@ -45,7 +45,8 @@ local function cloudSave()
  if cloudProjectId then payload.id=cloudProjectId end
  local result,err=Cloud.saveProject(payload)
  if not result then status="Ошибка облака";log(err);return end
- cloudProjectId=result.project and result.project.id or cloudProjectId\n status="Проект отправлен в облако";log("Cloud save OK • "..tostring(cloudProjectId));return true
+ cloudProjectId=result.project and result.project.id or cloudProjectId
+ status="Проект отправлен в облако";log("Cloud save OK • "..tostring(cloudProjectId));return true
 end
 local function cloudList()
  if not cloudReady then status="HTTPS-модули не установлены";return end
